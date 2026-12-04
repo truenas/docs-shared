@@ -4,27 +4,32 @@
  */
 
 // Listen for hash changes and scroll to target after tab expansion
+let jumpScrollTimer = null;
+function scrollToTabNav() {
+    // Try to find the active tab navigation first (better than content)
+    const activeTabNav = document.querySelector('.linkable-tabs-nav');
+    if (activeTabNav) {
+        const rect = activeTabNav.getBoundingClientRect();
+        const offsetY = window.pageYOffset + rect.top - 80; // 80px offset from top
+        window.scrollTo({ top: Math.max(0, offsetY), behavior: 'smooth' });
+    } else {
+        // Fallback to active tab content with offset
+        const activeTab = document.querySelector('.linkable-tab-pane.active');
+        if (activeTab) {
+            const rect = activeTab.getBoundingClientRect();
+            const offsetY = window.pageYOffset + rect.top - 100; // 100px offset from top
+            window.scrollTo({ top: Math.max(0, offsetY), behavior: 'smooth' });
+        }
+    }
+}
+
+// Listen for hash changes and scroll to target after tab expansion.
+// Only one scroll is pending at a time, so fast clicking does not queue competing smooth scrolls.
 window.addEventListener('hashchange', function() {
-    const hash = window.location.hash;
-    if (hash) {
+    if (window.location.hash) {
+        clearTimeout(jumpScrollTimer);
         // Give the tab system time to expand, then scroll
-        setTimeout(() => {
-            // Try to find the active tab navigation first (better than content)
-            const activeTabNav = document.querySelector('.linkable-tabs-nav');
-            if (activeTabNav) {
-                const rect = activeTabNav.getBoundingClientRect();
-                const offsetY = window.pageYOffset + rect.top - 80; // 80px offset from top
-                window.scrollTo({ top: Math.max(0, offsetY), behavior: 'smooth' });
-            } else {
-                // Fallback to active tab content with offset
-                const activeTab = document.querySelector('.linkable-tab-pane.active');
-                if (activeTab) {
-                    const rect = activeTab.getBoundingClientRect();
-                    const offsetY = window.pageYOffset + rect.top - 100; // 100px offset from top
-                    window.scrollTo({ top: Math.max(0, offsetY), behavior: 'smooth' });
-                }
-            }
-        }, 300);
+        jumpScrollTimer = setTimeout(scrollToTabNav, 300);
     }
 });
 
@@ -40,12 +45,9 @@ document.addEventListener('click', function(e) {
         targetHash = e.target.getAttribute('href');
     }
 
-    // If clicking the same hash that's already active, force refresh
+    // Clicking the hash that is already active: re-run the hashchange handlers without touching the URL.
+    // (Clearing the hash and setting it back 50ms later made the URL blink and could loop.)
     if (targetHash && window.location.hash === targetHash) {
-        // Brief hash clear to trigger hashchange event
-        window.location.hash = '';
-        setTimeout(() => {
-            window.location.hash = targetHash;
-        }, 50);
+        window.dispatchEvent(new HashChangeEvent('hashchange'));
     }
 }, true);

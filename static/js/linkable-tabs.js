@@ -364,15 +364,9 @@ ${this.config.enableMarkdown ? this.parseMarkdown(cleanContent) : cleanContent}
                 
                 // If it's the same hash as last time (case-insensitive), force re-processing
                 if (currentHash.toLowerCase() === lastProcessedHash.toLowerCase() && currentHash !== '') {
-                    // Force a brief clear and reset to ensure processing
-                    const tempPath = window.location.pathname + window.location.search;
-                    history.replaceState(null, null, tempPath);
-                    
-                    setTimeout(() => {
-                        window.location.hash = `#${currentHash}`;
-                        this.handleNavigation(currentHash);
-                        lastProcessedHash = currentHash;
-                    }, 50);
+                    // Same hash again: process it directly. Clearing the hash and setting it back fired this
+                    // handler again and again (a runaway loop that made the URL anchor blink).
+                    this.handleNavigation(currentHash);
                 } else {
                     this.handleNavigation(currentHash);
                     lastProcessedHash = currentHash;
