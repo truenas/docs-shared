@@ -19,6 +19,7 @@ const ctx = {
   document: {
     readyState: 'loading',
     addEventListener() {},
+    querySelector: () => null,
     getElementById: (id) => (id === 'docs-main-toggle' ? { checked: ctx.docsToggle } : null),
     querySelectorAll: (sel) => {
       if (sel.includes(':not(#docs-main-toggle)')) return [];
@@ -74,4 +75,19 @@ for (const [pathname, want] of [
   ctx.window.location = { pathname, search: '', href: '' };
   eq(s.detectCurrentDocsVersionFromUrl(), want, `docs version from ${pathname}`);
 }
+// DOCS-2737: latest source and bare-URL version detection.
+eq(idx['docs-latest']?.url, 'https://www.truenas.com/docs/pagefind-latest/', 'latest index url');
+eq(idx['docs-latest']?.group, 'docs', 'latest is a version-group source');
+const detect = (pathname) => { ctx.window.location = { pathname, search: '', href: '' }; return s.detectCurrentDocsVersionFromUrl(); };
+eq(detect('/docs/shares/smb/'), 'latest', 'bare product page is latest');
+eq(detect('/docs/storage/'), 'latest', 'bare section root is latest');
+eq(detect('/docs/scale/27/shares/'), '27', 'version snapshot unchanged');
+eq(detect('/docs/scale/25.10/shares/'), '25.10', '25.10 snapshot unchanged');
+eq(detect('/docs/27/shares/'), '27', 'future bare version root unchanged');
+eq(detect('/docs/nightly/shares/'), null, 'nightly is not latest');
+eq(detect('/docs/contributing/'), null, 'hub page is not latest');
+eq(detect('/docs/software-status/'), null, 'software status is not latest');
+eq(detect('/docs/'), null, 'hub landing is not latest');
+eq(detect('/docs/hardware/x/'), null, 'hardware is not latest');
+eq(detect('/apps/something/'), null, 'other sites are unaffected');
 console.log('ok');
