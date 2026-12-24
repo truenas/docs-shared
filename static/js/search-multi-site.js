@@ -7,6 +7,17 @@ const searchConfig = {
   indexes: {
     // TrueNAS Documentation versions
     // NOTE: Default version is determined dynamically from URL or tn-releases.yaml
+    // DOCS-2737: "latest" product docs at bare URLs (/docs/shares/...). The current-version source for readers on a
+    // bare page; its results link to bare URLs. Inert until /docs/pagefind-latest/ exists (a missing index loads as null).
+    'docs-latest': {
+      url: LOCAL_TESTING ? '/pagefind-latest/' : 'https://www.truenas.com/docs/pagefind-latest/',
+      name: 'TrueNAS Documentation',
+      displayName: 'TrueNAS Latest',
+      version: 'Latest',
+      icon: LOCAL_TESTING ? '/favicon/TN-favicon-32x32.png' : 'https://www.truenas.com/docs/favicon/TN-favicon-32x32.png',
+      priority: 0,
+      group: 'docs'
+    },
     'docs-28': {
       url: LOCAL_TESTING ? '/nightly/pagefind/' : 'https://www.truenas.com/docs/nightly/pagefind/',
       name: 'TrueNAS Documentation',
@@ -99,6 +110,13 @@ const searchConfig = {
   }
 };
 
+// First path segments under /docs/ that are not latest product content (hub pages, other products, version roots, search assets).
+const HUB_AND_RESERVED_SECTIONS = new Set([
+  'contributing', 'references', 'solutions', 'softwarestatus', 'software-status', 'hardware', 'search', 'archive', '_archive',
+  'core', 'truecommand', 'scale', 'nightly', 'pagefind', 'pagefind-latest', 'js', 'css', 'img', 'images', 'favicon', 'fonts',
+  'data', 'icons', 'files', 'tags', 'authors', 'categories', 'search-index', '404error',
+]);
+
 class MultiSiteSearch {
   constructor() {
     this.loadedIndexes = new Map();
@@ -136,6 +154,13 @@ class MultiSiteSearch {
     if (urlMatch) {
       const version = urlMatch[1]; // e.g., "25.04" or "27"
       return version;
+    }
+
+    // DOCS-2737: a bare product URL (/docs/shares/smb/) has no version segment. Under /docs/, any first segment that is
+    // not a hub or reserved section is latest product content. Keep this list in step with hubSections in versions.json.
+    const bare = window.location.pathname.match(/^\/docs\/([^/]+)\//);
+    if (bare && !HUB_AND_RESERVED_SECTIONS.has(bare[1].toLowerCase())) {
+      return 'latest';
     }
 
     // Fallback: try to detect from version switcher
@@ -507,7 +532,8 @@ class MultiSiteSearch {
           .filter(cb => cb.checked)
           .map(cb => cb.dataset.site.replace('docs-', ''))
           .sort((a, b) => {
-            // Sort versions descending (28, 27, 25.10, 25.04, 24.10)
+            // "latest" first, then versions descending (28, 27, 25.10, 25.04, 24.10)
+            if (a === 'latest' || b === 'latest') return a === 'latest' ? (b === 'latest' ? 0 : -1) : 1;
             const [aMajor, aMinor] = a.split('.').map(Number);
             const [bMajor, bMinor] = b.split('.').map(Number);
             if (aMajor !== bMajor) return bMajor - aMajor;
